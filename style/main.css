@@ -92,7 +92,7 @@
   --text-entry: 14px;
   --text-credit: 18px;
   --text-page: clamp(30px, 3vw, 44px);
-  --text-display: clamp(36px, 4.8vw, 72px);
+  --text-display: clamp(28px, 4.8vw, 72px);
 
   /* 字距：大写标签正向放宽，其余随字号同向收紧 */
   --track-label: 0.12em;
@@ -1717,10 +1717,6 @@ tr.event--past .events-table__year {
   .plates__pair {
     grid-template-columns: 1fr;
     gap: clamp(26px, 4vw, 58px);
-  }
-
-  .work__title {
-    font-size: clamp(28px, 8vw, 44px);
   }
 
   /* 窄屏每行只剩 45 字符左右，英文行高放宽一档到 1.6；中文本来就是 1.6，不再单独覆盖 */
