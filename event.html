@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Event — archron project</title>
   <meta name="description" content="Book fair poster, promotion and on-site photographs.">
+  <meta property="og:site_name" content="archron project">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Event — archron project">
+  <meta property="og:description" content="Book fair poster, promotion and on-site photographs.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Event — archron project">
+  <meta name="twitter:description" content="Book fair poster, promotion and on-site photographs.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style/main.css">
@@ -15,6 +22,7 @@
     <a class="site-head__name" href="index.html" data-site="name">archron project</a>
     <nav class="site-nav" aria-label="Main">
       <a href="index.html">Publications</a>
+      <a href="collaborations.html">Collaborations</a>
       <a href="people.html">People</a>
       <a href="events.html" aria-current="page">Events</a>
       <a href="about.html">About</a>
@@ -22,15 +30,25 @@
   </header>
 
   <main class="event-page">
+    <p class="back-link"><a href="events.html">← All events</a></p>
     <header class="work__head">
       <h1 class="work__title" id="event-title"></h1>
-      <dl class="work__meta" id="event-meta"></dl>
     </header>
 
-    <section class="work__intro" id="event-intro" aria-labelledby="event-intro-title" hidden>
-      <p class="work__label" id="event-intro-title">About</p>
-      <div class="work__intro-body" id="event-intro-body"></div>
-    </section>
+    <div class="work__feature">
+      <div class="work__feature-copy">
+        <dl class="work__meta" id="event-meta"></dl>
+        <div class="event__actions" id="event-actions" hidden>
+          <a class="event__action" id="event-official" target="_blank" rel="noopener" hidden>Official event ↗</a>
+          <button class="event__action" id="event-calendar" type="button">Add to calendar ↓</button>
+        </div>
+        <section class="work__intro" id="event-intro" aria-labelledby="event-intro-title" hidden>
+          <p class="work__label" id="event-intro-title">About</p>
+          <div class="work__intro-body" id="event-intro-body"></div>
+        </section>
+      </div>
+      <div class="work__feature-media" id="event-feature-media"></div>
+    </div>
 
     <div id="event-galleries"></div>
 

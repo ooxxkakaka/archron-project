@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Publication — archron project</title>
   <meta name="description" content="Selected publications and printed matter.">
+  <meta property="og:site_name" content="archron project">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Publication — archron project">
+  <meta property="og:description" content="Selected publications and printed matter.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Publication — archron project">
+  <meta name="twitter:description" content="Selected publications and printed matter.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style/main.css">
@@ -15,6 +22,7 @@
     <a class="site-head__name" href="index.html" data-site="name">archron project</a>
     <nav class="site-nav" aria-label="Main">
       <a href="index.html" aria-current="page">Publications</a>
+      <a href="collaborations.html">Collaborations</a>
       <a href="people.html">People</a>
       <a href="events.html">Events</a>
       <a href="about.html">About</a>
@@ -22,16 +30,22 @@
   </header>
 
   <main class="work">
+    <p class="back-link" id="work-back" hidden><a></a></p>
     <header class="work__head">
       <h1 class="work__title" id="work-title"></h1>
       <p class="work__people" id="work-people"></p>
-      <dl class="work__meta" id="work-meta"></dl>
     </header>
 
-    <section class="work__intro" id="work-intro" aria-labelledby="work-intro-title" hidden>
-      <p class="work__label" id="work-intro-title">About</p>
-      <div class="work__intro-body" id="work-intro-body"></div>
-    </section>
+    <div class="work__feature">
+      <div class="work__feature-copy">
+        <dl class="work__meta" id="work-meta"></dl>
+        <section class="work__intro" id="work-intro" aria-labelledby="work-intro-title" hidden>
+          <p class="work__label" id="work-intro-title">About</p>
+          <div class="work__intro-body" id="work-intro-body"></div>
+        </section>
+      </div>
+      <div class="work__feature-media" id="work-feature-media"></div>
+    </div>
 
     <div class="work__plates" id="work-plates"></div>
 
@@ -40,7 +54,7 @@
       <div class="work__colophon-body" id="work-colophon-body"></div>
     </section>
 
-    <nav class="work__nav" aria-label="Publications">
+    <nav class="work__nav" id="work-nav" aria-label="Publications">
       <a class="work__nav-link" id="work-prev" hidden></a>
       <a class="work__nav-link work__nav-link--next" id="work-next" hidden></a>
     </nav>
