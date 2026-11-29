@@ -41,6 +41,58 @@
     ].filter(([, list]) => list.length);
   }
 
+  function textSummary(value) {
+    const parts = textParts(value);
+    const list = (parts.find(([lang]) => lang === 'en') || parts[0] || [])[1] || [];
+    const text = list.join(' ').replace(/\s+/g, ' ').trim();
+    if (text.length <= 160) return text;
+    return `${text.slice(0, 157).replace(/\s+\S*$/, '')}…`;
+  }
+
+  function setMeta(attribute, key, value) {
+    const selector = `meta[${attribute}="${key}"]`;
+    let meta = document.head.querySelector(selector);
+    if (!value) {
+      if (meta) meta.remove();
+      return;
+    }
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute(attribute, key);
+      document.head.appendChild(meta);
+    }
+    meta.content = value;
+  }
+
+  function setPageMeta(data, { title, description, image, type = 'website' }) {
+    const pageTitle = `${title} — ${siteName(data)}`;
+    document.title = pageTitle;
+    const url = new URL(location.href);
+    url.hash = '';
+    const imageUrl = image ? new URL(image, url).href : '';
+    const imageAlt = image ? title : '';
+    setMeta('name', 'description', description);
+    setMeta('property', 'og:site_name', siteName(data));
+    setMeta('property', 'og:type', type);
+    setMeta('property', 'og:title', pageTitle);
+    setMeta('property', 'og:description', description);
+    setMeta('property', 'og:url', url.href);
+    setMeta('property', 'og:image', imageUrl);
+    setMeta('property', 'og:image:alt', imageAlt);
+    setMeta('name', 'twitter:card', imageUrl ? 'summary_large_image' : 'summary');
+    setMeta('name', 'twitter:title', pageTitle);
+    setMeta('name', 'twitter:description', description);
+    setMeta('name', 'twitter:image', imageUrl);
+    setMeta('name', 'twitter:image:alt', imageAlt);
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = url.href;
+  }
+
   function makeParagraph(lang, text) {
     const p = document.createElement('p');
     p.lang = lang;
@@ -132,17 +184,16 @@
     return 3;
   };
 
-  function indexTile(data, work, index) {
+  function indexTile(data, work, index, slots, numberIndex = index) {
     const li = document.createElement('li');
     li.className = 'tile';
-    li.style.setProperty('--j', index % shelfSlots());
+    li.style.setProperty('--j', index % slots);
 
     if (!work) {
-      /* 空书位只占住格子，不画框、不画板线、不写编号 */
       li.classList.add('tile--empty');
       const empty = document.createElement('div');
       empty.className = 'tile__frame';
-      li.append(empty);
+      li.appendChild(empty);
       return li;
     }
 
@@ -150,7 +201,7 @@
     meta.className = 'tile__meta';
     const no = document.createElement('span');
     no.className = 'tile__no';
-    no.textContent = workNo(work, index);
+    no.textContent = workNo(work, numberIndex);
     const caption = document.createElement('div');
     caption.className = 'tile__caption';
 
@@ -213,15 +264,22 @@
     shelves.forEach((shelf) => observer.observe(shelf));
   }
 
-  function initIndex(data) {
-    const grid = document.getElementById('index-grid');
+  function initIndex(data, collaborations = false) {
+    const grid = document.getElementById(collaborations ? 'collaborations-grid' : 'index-grid');
     if (!grid) return;
 
-    const works = allWorks(data);
+    const all = allWorks(data);
+    const works = all.filter((work) =>
+      collaborations ? work.collaboration === true : work.collaboration !== true
+    );
+
+    if (!works.length && collaborations) {
+      showNotice('No collaborations have been added yet.', { href: 'people.html', text: 'Meet our collaborators' });
+      return;
+    }
 
     const render = () => {
       grid.textContent = '';
-      /* 只把最后一排补满，架子永远收在整排上；不为将来预留空书架 */
       const slots = shelfSlots();
       const total = works.length ? Math.ceil(works.length / slots) * slots : slots;
 
@@ -231,7 +289,7 @@
         const row = document.createElement('ul');
         row.className = 'shelf__row';
         for (let i = start; i < start + slots; i += 1) {
-          row.appendChild(indexTile(data, works[i], i));
+          row.appendChild(indexTile(data, works[i], i, slots, works[i] ? all.indexOf(works[i]) : i));
         }
         shelf.appendChild(row);
         grid.appendChild(shelf);
@@ -347,20 +405,43 @@
     const root = document.querySelector('.work');
     if (!root) return;
 
-    const works = allWorks(data);
     const slug = new URLSearchParams(location.search).get('id');
-    const index = works.findIndex((work) => work.slug === slug);
+    const selected = allWorks(data).find((work) => work.slug === slug);
 
-    if (index === -1) {
+    if (!selected) {
       document.getElementById('work-title').textContent = 'Not found';
       showNotice('This publication does not exist.', { href: 'index.html', text: 'Back to publications' });
       return;
     }
 
+    const isCollaboration = selected.collaboration === true;
+    const works = allWorks(data).filter(
+      (work) => (work.collaboration === true) === isCollaboration
+    );
+    const index = works.findIndex((work) => work.slug === slug);
     const work = works[index];
     const images = Array.isArray(work.images) ? work.images : [];
 
-    document.title = `${work.title} — ${siteName(data)}`;
+    const back = document.querySelector('#work-back a');
+    document.getElementById('work-back').hidden = false;
+    back.href = isCollaboration ? 'collaborations.html' : 'index.html';
+    back.textContent = isCollaboration ? '← All collaborations' : '← All publications';
+    const currentNav = document.querySelector('.site-nav a[aria-current="page"]');
+    if (currentNav) currentNav.removeAttribute('aria-current');
+    document.querySelector(`.site-nav a[href="${isCollaboration ? 'collaborations.html' : 'index.html'}"]`)
+      .setAttribute('aria-current', 'page');
+    document.getElementById('work-nav').setAttribute(
+      'aria-label',
+      isCollaboration ? 'Collaborations' : 'Publications'
+    );
+
+    const cover = images.find((image) => image.src && !image.pending);
+    setPageMeta(data, {
+      title: work.title,
+      description: textSummary(work.description) || [work.format, work.year, work.publisher].filter(Boolean).join(' · '),
+      image: work.cover || (cover && cover.src),
+      type: 'article'
+    });
     document.getElementById('work-title').textContent = work.title;
 
     const peopleMount = document.getElementById('work-people');
@@ -420,7 +501,9 @@
       return;
     }
 
-    renderPlates(images, document.getElementById('work-plates'));
+    const controller = plateController([{ images, label: 'Plate' }]);
+    renderPlates([images[0]], document.getElementById('work-feature-media'), 'Cover', controller);
+    renderPlates(images.slice(1), document.getElementById('work-plates'), 'Plate', controller);
   }
 
   function renderWorkIntro(work) {
@@ -509,12 +592,24 @@
       if (location.hash !== hash) history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
     }
 
+    function clearHash() {
+      if (PLATE_HASH.test(location.hash)) {
+        history.replaceState(null, '', `${location.pathname}${location.search}`);
+      }
+    }
+
+    function closeLightbox() {
+      lightbox.close();
+      clearHash();
+    }
+
     prevButton.addEventListener('click', () => step(-1));
     nextButton.addEventListener('click', () => step(1));
-    lightbox.querySelector('[data-lightbox-close]').addEventListener('click', () => lightbox.close());
+    lightbox.querySelector('[data-lightbox-close]').addEventListener('click', closeLightbox);
     lightbox.addEventListener('click', (event) => {
-      if (event.target === lightbox) lightbox.close();
+      if (event.target === lightbox) closeLightbox();
     });
+    lightbox.addEventListener('cancel', clearHash);
     lightbox.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -526,29 +621,27 @@
       }
     });
 
-    lightbox.addEventListener('close', () => {
-      if (PLATE_HASH.test(location.hash)) {
-        history.replaceState(null, '', `${location.pathname}${location.search}`);
-      }
-    });
+    lightbox.addEventListener('close', clearHash);
 
-    /* 手动改地址栏的 #p05 也能跳；锚点被删掉时关掉灯箱 */
-    window.addEventListener('hashchange', () => {
+    function syncHash() {
       const match = PLATE_HASH.exec(location.hash);
       if (!match) {
         if (lightbox.open) lightbox.close();
         return;
       }
       const position = Number(match[1]) - 1;
-      if (position >= 0 && position < images.length) {
-        current = position;
-        update();
+      if (position < 0 || position >= images.length) {
+        if (lightbox.open) lightbox.close();
+        clearHash();
+        return;
       }
-    });
+      current = position;
+      update();
+      if (!lightbox.open) lightbox.showModal();
+    }
 
-    /* 深链：带 #p03 打开页面直接进第三张，用于把某一页发给别人看 */
-    const initial = PLATE_HASH.exec(location.hash);
-    if (initial) open(Number(initial[1]) - 1);
+    window.addEventListener('hashchange', syncHash);
+    syncHash();
 
     return open;
   }
@@ -679,38 +772,56 @@
       return;
     }
 
-    const table = document.createElement('table');
-    table.className = 'people-table';
+    const createTable = (list, label) => {
+      const table = document.createElement('table');
+      table.className = 'people-table';
 
-    const caption = document.createElement('caption');
-    caption.className = 'sr-only';
-    caption.textContent = 'People';
-    table.appendChild(caption);
+      const caption = document.createElement('caption');
+      caption.className = 'sr-only';
+      caption.textContent = label;
+      table.appendChild(caption);
 
-    const thead = document.createElement('thead');
-    const headRow = document.createElement('tr');
-    const nameHead = document.createElement('th');
-    nameHead.scope = 'col';
-    nameHead.textContent = 'Name';
-    headRow.appendChild(nameHead);
-    thead.appendChild(headRow);
-    table.appendChild(thead);
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      const nameHead = document.createElement('th');
+      nameHead.scope = 'col';
+      nameHead.textContent = 'Name';
+      headRow.appendChild(nameHead);
+      thead.appendChild(headRow);
+      table.appendChild(thead);
 
-    const body = document.createElement('tbody');
-    people.forEach((person) => {
-      const tr = document.createElement('tr');
-      const nameCell = document.createElement('td');
-      const link = document.createElement('a');
-      link.className = 'people-table__name';
-      link.href = `person.html?id=${encodeURIComponent(person.slug)}`;
-      link.textContent = person.name;
-      nameCell.appendChild(link);
-      tr.appendChild(nameCell);
-      body.appendChild(tr);
-    });
+      const body = document.createElement('tbody');
+      list.forEach((person) => {
+        const tr = document.createElement('tr');
+        const nameCell = document.createElement('td');
+        const link = document.createElement('a');
+        link.className = 'people-table__name';
+        link.href = `person.html?id=${encodeURIComponent(person.slug)}`;
+        link.textContent = person.name;
+        nameCell.appendChild(link);
+        tr.appendChild(nameCell);
+        body.appendChild(tr);
+      });
 
-    table.appendChild(body);
-    mount.appendChild(table);
+      table.appendChild(body);
+      return table;
+    };
+
+    const members = people.filter((person) => !person.collaborator);
+    if (members.length) mount.appendChild(createTable(members, 'People'));
+
+    const collaborators = people.filter((person) => person.collaborator === true);
+    if (collaborators.length) {
+      const section = document.createElement('section');
+      section.className = 'people-group';
+      section.setAttribute('aria-labelledby', 'collaborators-title');
+      const title = document.createElement('h2');
+      title.className = 'people-group__title';
+      title.id = 'collaborators-title';
+      title.textContent = 'Collaborators';
+      section.append(title, createTable(collaborators, 'Collaborators'));
+      mount.appendChild(section);
+    }
   }
 
   function initPerson(data) {
@@ -733,7 +844,11 @@
       return;
     }
 
-    document.title = `${person.name} — ${siteName(data)}`;
+    setPageMeta(data, {
+      title: person.name,
+      description: textSummary(person.bio) || person.role || siteName(data),
+      type: 'profile'
+    });
     name.textContent = person.name;
     /* 只显角色，与姓名同栏左对齐；所在城市写在简介正文里，不再拼进这一行 */
     if (person.role) role.textContent = person.role;
@@ -889,7 +1004,9 @@
     if (!value) return null;
     const parts = String(value).split('-').map(Number);
     if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) return null;
-    return new Date(parts[0], parts[1] - 1, parts[2]);
+    const date = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (date.getFullYear() !== parts[0] || date.getMonth() !== parts[1] - 1 || date.getDate() !== parts[2]) return null;
+    return date;
   }
 
   /* 目录行要把年份单独拆出来对齐成一条可扫读的轴，所以日期分成「区间」和「年份」两段。
@@ -914,6 +1031,19 @@
       /* 跨年区间按编辑惯例缩写到两位，年份列才排得下一行 */
       year: `${start.getFullYear()}–${String(end.getFullYear()).slice(-2)}`
     };
+  }
+
+  function eventMobileDate(startValue, endValue) {
+    const start = parseDate(startValue);
+    if (!start) return startValue || '';
+    const end = parseDate(endValue);
+    const monthDay = (date) => `${pad(date.getMonth() + 1)}.${pad(date.getDate())}`;
+    const full = (date) => `${date.getFullYear()}.${monthDay(date)}`;
+
+    if (!end || end <= start) return full(start);
+    if (end.getFullYear() !== start.getFullYear()) return `${full(start)}–${full(end)}`;
+    if (end.getMonth() !== start.getMonth()) return `${full(start)}–${monthDay(end)}`;
+    return `${full(start)}–${pad(end.getDate())}`;
   }
 
   function formatEventDate(startValue, endValue) {
@@ -961,8 +1091,8 @@
       .filter((group) => group.images.length);
   }
 
-  /* 活动目录与 People 同一张档案表：年份 / 日期 / 类型 / 名称 / 地点五列。
-     年份单列，日期不再重复年份；类型是书展、工作坊一类的活动分类。 */
+  /* 活动目录与 People 同一张档案表：名称 / 年份 / 日期 / 类型 / 地点五列。
+     名称是主要入口，年份单列，日期不再重复年份；类型是书展、工作坊一类的活动分类。 */
   function initEvents(data) {
     const mount = document.getElementById('events-list');
     if (!mount) return;
@@ -982,7 +1112,7 @@
     table.appendChild(caption);
 
     const colgroup = document.createElement('colgroup');
-    ['events-table__year', 'events-table__date', 'events-table__type', 'events-table__event', 'events-table__place'].forEach((className) => {
+    ['events-table__event', 'events-table__year', 'events-table__date', 'events-table__type', 'events-table__place'].forEach((className) => {
       const col = document.createElement('col');
       col.className = className;
       colgroup.appendChild(col);
@@ -991,7 +1121,7 @@
 
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Year', 'Dates', 'Type', 'Event', 'Place'].forEach((text) => {
+    ['Event', 'Year', 'Dates', 'Type', 'Place'].forEach((text) => {
       const th = document.createElement('th');
       th.scope = 'col';
       th.textContent = text;
@@ -1015,7 +1145,13 @@
       dateCell.className = 'events-table__date';
       const date = document.createElement('time');
       if (event.start) date.dateTime = event.start;
-      date.textContent = label;
+      const fullDate = document.createElement('span');
+      fullDate.className = 'events-table__date-full';
+      fullDate.textContent = label;
+      const mobileDate = document.createElement('span');
+      mobileDate.className = 'events-table__date-mobile';
+      mobileDate.textContent = eventMobileDate(event.start, event.end);
+      date.append(fullDate, mobileDate);
       dateCell.appendChild(date);
 
       const typeCell = document.createElement('td');
@@ -1045,7 +1181,7 @@
       placeCell.lang = 'en';
       placeCell.textContent = eventCity(event);
 
-      row.append(yearCell, dateCell, typeCell, titleCell, placeCell);
+      row.append(titleCell, yearCell, dateCell, typeCell, placeCell);
       body.appendChild(row);
     });
 
@@ -1054,6 +1190,73 @@
   }
 
   /* ---------- event detail ---------- */
+
+  function downloadEventCalendar(event) {
+    const start = parseDate(event.start);
+    if (!start) return;
+    const end = parseDate(event.end);
+    const exclusiveEnd = new Date(start);
+    exclusiveEnd.setDate(exclusiveEnd.getDate() + (!end || end <= start ? 1 : Math.round((end - start) / 86400000) + 1));
+    const dateValue = (date) => [
+      date.getFullYear(),
+      pad(date.getMonth() + 1),
+      pad(date.getDate())
+    ].join('');
+    const escape = (value) => String(value || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/\r?\n/g, '\\n')
+      .replace(/,/g, '\\,')
+      .replace(/;/g, '\\;');
+    const encoder = new TextEncoder();
+    const foldLine = (line) => {
+      const chunks = [];
+      let chunk = '';
+      let size = 0;
+      for (const char of line) {
+        const charSize = encoder.encode(char).length;
+        const limit = chunks.length ? 74 : 75;
+        if (size && size + charSize > limit) {
+          chunks.push(chunk);
+          chunk = char;
+          size = charSize;
+        } else {
+          chunk += char;
+          size += charSize;
+        }
+      }
+      if (chunk) chunks.push(chunk);
+      return chunks.join('\r\n ');
+    };
+    const description = textParts(event.description)
+      .flatMap(([, list]) => list)
+      .join('\n\n');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Atelier Archron//archron project//EN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:${event.slug || 'event'}-${event.start}@archron-project`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${dateValue(start)}`,
+      `DTEND;VALUE=DATE:${dateValue(exclusiveEnd)}`,
+      `SUMMARY:${escape(localizedText(event.title, 'en'))}`,
+      `LOCATION:${escape(eventPlace(event))}`,
+      `DESCRIPTION:${escape(description)}`,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    const calendar = `${lines.flatMap(foldLine).join('\r\n')}\r\n`;
+    const url = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${event.slug || 'event'}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   function initEventPage(data) {
     const root = document.querySelector('.event-page');
@@ -1072,7 +1275,6 @@
     const { event, upcoming } = entries[index];
     const title = localizedText(event.title, 'en');
 
-    document.title = `${title} — ${siteName(data)}`;
     document.getElementById('event-title').textContent = title;
 
     const meta = document.getElementById('event-meta');
@@ -1091,6 +1293,20 @@
         meta.append(dt, dd);
       });
 
+    const actions = document.getElementById('event-actions');
+    const official = document.getElementById('event-official');
+    if (/^https?:/i.test(event.link || '')) {
+      official.href = event.link;
+      official.hidden = false;
+    }
+    const calendar = document.getElementById('event-calendar');
+    if (parseDate(event.start)) {
+      calendar.addEventListener('click', () => downloadEventCalendar(event));
+    } else {
+      calendar.hidden = true;
+    }
+    if (!official.hidden || !calendar.hidden) actions.hidden = false;
+
     const intro = document.getElementById('event-intro');
     const languages = renderLongText(document.getElementById('event-intro-body'), event.description);
     if (languages) {
@@ -1100,12 +1316,21 @@
     }
 
     const galleries = eventGalleries(event);
+    const feature = galleries[0] && galleries[0].images[0];
+    setPageMeta(data, {
+      title,
+      description: textSummary(event.description) || [event.type, eventPlace(event), formatEventDate(event.start, event.end)].filter(Boolean).join(' · '),
+      image: feature && feature.src,
+      type: 'article'
+    });
 
     const mount = document.getElementById('event-galleries');
     if (galleries.length) {
-      /* 灯箱按整页建一次，各组图片共用同一串序号；读屏文本用单数 */
       const controller = plateController(galleries.map((group) => ({ ...group, label: singularLabel(group.label) })));
+      renderPlates([feature], document.getElementById('event-feature-media'), galleries[0].label, controller);
       galleries.forEach((group) => {
+        const images = group.images.filter((image) => image !== feature);
+        if (!images.length) return;
         const section = document.createElement('section');
         section.className = 'gallery';
         const label = document.createElement('p');
@@ -1113,7 +1338,7 @@
         label.textContent = group.label;
         const plates = document.createElement('div');
         plates.className = 'work__plates';
-        renderPlates(group.images, plates, group.label, controller);
+        renderPlates(images, plates, group.label, controller);
         section.append(label, plates);
         mount.appendChild(section);
       });
@@ -1143,6 +1368,7 @@
       const data = await loadData();
       applySite(data);
       initIndex(data);
+      initIndex(data, true);
       initWork(data);
       initPeople(data);
       initPerson(data);
